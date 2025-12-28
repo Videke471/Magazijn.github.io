@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Factuurinstellingen</h3>
+
+<form method="post" enctype="multipart/form-data" class="card p-4">
+  <div class="mb-3">
+    <label class="form-label">Naam</label>
+    <input type="text" name="naam" class="form-control" value="{{ settings.naam or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Adres</label>
+    <input type="text" name="adres" class="form-control" value="{{ settings.adres or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Telefoon</label>
+    <input type="text" name="telefoon" class="form-control" value="{{ settings.telefoon or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Website</label>
+    <input type="text" name="website" class="form-control" value="{{ settings.website or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">BTW</label>
+    <input type="text" name="btw" class="form-control" value="{{ settings.btw or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Mailadres</label>
+    <input type="email" name="mail" class="form-control" value="{{ settings.mail or '' }}">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Logo / Foto</label>
+    <input type="file" name="logo" class="form-control">
+    {% if settings.logo_bestand %}
+      <p class="mt-2">Huidig logo:<br>
+        <img src="/{{ settings.logo_bestand }}" alt="Logo" style="max-height:80px;">
+      </p>
+    {% endif %}
+  </div>
+  <button class="btn btn-primary">Opslaan</button>
+  <a href="{{ url_for('factuur_test') }}" class="btn btn-outline-secondary">📄 Testfactuur</a>
+</form>
+{% endblock %}

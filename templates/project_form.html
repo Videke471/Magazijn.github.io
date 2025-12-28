@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+  <h4>Nieuw project</h4>
+  <form method="post">
+  {% if parent_id %}
+    <input type="hidden" name="parent_id" value="{{ parent_id }}">
+  {% endif %}
+
+  <div class="mb-3">
+    <label class="form-label">Naam</label>
+    <input type="text" name="naam" class="form-control" required>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Omschrijving</label>
+    <textarea name="omschrijving" class="form-control" rows="3"></textarea>
+  </div>
+
+  <button class="btn btn-primary">Opslaan</button>
+</form>
+
+</div>
+
+
+{% endblock %}

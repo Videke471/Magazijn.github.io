@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Project Archief</h3>
+  <a href="{{ url_for('project_list') }}" class="btn btn-outline-secondary">⬅ Terug naar projecten</a>
+</div>
+
+<div class="row g-3">
+  {% for pr in projects %}
+    <div class="col-md-6">
+      <div class="card p-4 bg-light">
+        <h5>{{ pr.naam }}</h5>
+        <p class="text-muted">{{ pr.omschrijving or "" }}</p>
+        <div class="d-flex justify-content-between">
+          <a href="{{ url_for('project_detail', project_id=pr.id) }}" 
+             class="btn btn-sm btn-outline-primary">Details</a>
+          <a href="{{ url_for('project_archive_toggle', project_id=pr.id, next='archive') }}" 
+             class="btn btn-sm btn-outline-success">♻️ Herstellen</a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+  {% if not projects %}
+    <div class="col-12 text-center text-muted">Geen projecten in archief.</div>
+  {% endif %}
+</div>
+
+{% endblock %}

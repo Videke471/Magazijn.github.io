@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Instellingen → Apparaten</h3>
+
+<div class="card p-4 mb-4">
+  <form method="post" class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">Naam</label>
+      <input type="text" name="naam" class="form-control" required>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Vermogen (Watt)</label>
+      <input type="number" step="1" name="vermogen_watt" class="form-control" required>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-primary mt-4">Toevoegen</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Naam</th>
+          <th>Vermogen (W)</th>
+          <th>Kost per uur (bij €{{ prijs }}/kWh)</th>
+          <th>Acties</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ap in apparaten %}
+        <tr>
+          <td>{{ ap.naam }}</td>
+          <td>{{ ap.vermogen_watt }}</td>
+          <td>€ {{ "%.3f"|format((ap.vermogen_watt/1000) * prijs) }}</td>
+          <td>
+            <a href="{{ url_for('apparaat_edit', apparaat_id=ap.id) }}" class="btn btn-sm btn-outline-primary">Bewerken</a>
+            <a href="{{ url_for('apparaat_delete', apparaat_id=ap.id) }}" class="btn btn-sm btn-outline-danger"
+               onclick="return confirm('Weet je zeker dat je dit apparaat wilt verwijderen?')">Verwijderen</a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not apparaten %}
+        <tr><td colspan="4" class="text-center text-muted">Nog geen apparaten toegevoegd.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

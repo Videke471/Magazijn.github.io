@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+  <h4>Project bewerken</h4>
+  <form method="post">
+    <div class="mb-3">
+      <label class="form-label">Naam</label>
+      <input type="text" class="form-control" name="naam" value="{{ project.naam }}" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Omschrijving</label>
+      <textarea class="form-control" rows="3" name="omschrijving">{{ project.omschrijving }}</textarea>
+    </div>
+    <div class="d-flex justify-content-between">
+      <button class="btn btn-primary">Opslaan</button>
+      <a href="{{ url_for('project_list') }}" class="btn btn-secondary">Annuleren</a>
+    </div>
+	
+	<label class="form-label mt-3">Hoort bij hoofdproject</label>
+<select name="parent_id" class="form-select">
+  <option value="">— Geen hoofdproject —</option>
+
+  {% for p in hoofdprojecten %}
+    {% if p.id != project.id %}
+      <option value="{{ p.id }}"
+        {% if project.parent_id == p.id %}selected{% endif %}>
+        {{ p.naam }}
+        {% if p.omschrijving %}
+          — {{ p.omschrijving|truncate(60) }}
+        {% endif %}
+      </option>
+    {% endif %}
+  {% endfor %}
+</select>
+
+
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,875 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex align-items-center">
+    <h3 class="me-3">{{ project.naam }}</h3>
+	
+	{% set is_leeg = not (project.regels or project.filament_regels or project.resin_regels or project.apparaat_regels or project.eenmalige_items or project.werkuren_regels) %}
+    {% if is_leeg %}
+      <span class="badge bg-success">Leeg project</span>
+    {% else %}
+      <span class="badge bg-danger">Project bevat items</span>
+    {% endif %}
+  </div>
+  <a href="{{ url_for('project_subprojects', project_id=project.id) }}"
+     class="btn btn-outline-secondary">
+    🧩 Subprojecten
+  </a>
+
+
+
+  <div>
+    <a href="{{ url_for('project_list') }}" class="btn btn-secondary me-2">← Terug</a>
+    <a href="{{ url_for('project_delete', project_id=project.id) }}"
+       class="btn btn-danger"
+       onclick="return confirm('Weet je zeker dat je dit project wilt verwijderen?')">
+       🗑 Project verwijderen
+    </a>
+    <a href="{{ url_for('project_klant', project_id=project.id) }}" class="btn btn-outline-success">👤 Klantgegevens</a>
+    <a href="{{ url_for('project_factuur', project_id=project.id) }}" class="btn btn-outline-success">🧾 Maak factuur</a>
+    <a href="{{ url_for('project_offerte', project_id=project.id) }}" class="btn btn-outline-primary">📄 Maak offerte</a>
+	{% if not project.parent_id %}
+  <a href="{{ url_for('project_factuur', project_id=project.id, include_subs=1) }}"
+     class="btn btn-success">
+    📄 Gecombineerde factuur
+  </a>
+{% endif %}
+
+  </div>
+  </div>
+  
+<div class="d-flex align-items-center gap-3 mt-2">
+  <form action="{{ url_for('set_pricing', project_id=project.id) }}" method="post" class="d-flex align-items-center gap-2">
+
+    <!-- Korting bedrag -->
+    <div class="input-group input-group-sm" style="width: 160px;">
+      <span class="input-group-text">Korting (€)</span>
+      <input type="number" step="0.01" name="korting"
+             value="{{ project.korting or 0 }}"
+             class="form-control">
+    </div>
+
+    <!-- Korting toepassen -->
+    <div class="form-check ms-2">
+      <input class="form-check-input" type="checkbox" name="korting_enabled" value="1"
+             {% if project.korting_enabled %}checked{% endif %}>
+      <label class="form-check-label">Korting toepassen</label>
+    </div>
+
+    <!-- BTW percentage -->
+    <div class="input-group input-group-sm ms-3" style="width: 120px;">
+      <span class="input-group-text">BTW %</span>
+      <input type="number" step="0.1" name="btw_percentage"
+             value="{{ project.btw_percentage or 21 }}"
+             class="form-control">
+    </div>
+
+    <!-- BTW toepassen -->
+    <div class="form-check ms-2">
+      <input class="form-check-input" type="checkbox" name="btw_enabled" value="1"
+             {% if project.btw_enabled %}checked{% endif %}>
+      <label class="form-check-label">BTW toepassen</label>
+    </div>
+
+    <button type="submit" class="btn btn-sm btn-warning ms-3">
+      💾 Opslaan
+    </button>
+  </form>
+</div>
+
+
+
+<div class="row g-4">
+  <!-- Linkerzijde -->
+  <div class="col-md-7">
+
+    <!-- Items -->
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table id="itemsTable" class="table mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Item</th>
+          <th>Hoeveelheid</th>
+          <th>Prijs</th>
+          <th>Totaal</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in project.regels %}
+        <tr>
+          <td>
+		  {% if r.item.kleur %}
+			<span style="display:inline-block;width:18px;height:18px;border-radius:50%;
+						 border:1px solid #000;background:{{ r.item.kleur }};margin-left:5px;"
+				  title="Kleur: {{ r.item.kleur }}"></span>
+		  {% endif %}
+		  {{ r.item.artikel }}
+		  {% if r.item.modelnummer %} - {{ r.item.modelnummer }}{% endif %}
+		  {% if r.item.type %} - {{ r.item.type }}{% endif %}
+		  {% if r.item.waarde %} - {{ r.item.waarde }}{% endif %}
+		  {% if r.item.spanning %} - {{ r.item.spanning }}{% endif %}
+
+		</td>
+
+          <td>
+            <form method="post" action="{{ url_for('project_update_item', project_id=project.id, regel_id=r.id) }}" class="d-flex">
+              <input type="number" step="0.01" name="hoeveelheid" value="{{ r.hoeveelheid }}"
+                     class="form-control form-control-sm me-2" style="width: 90px;">
+              <button class="btn btn-sm btn-outline-primary">↻</button>
+            </form>
+          </td>
+          <td>€ {{ "%.2f"|format(r.prijs_snapshot) }}</td>
+          <td>€ {{ "%.2f"|format(r.hoeveelheid * r.prijs_snapshot) }}</td>
+          <td>
+            <a href="{{ url_for('project_remove_item', project_id=project.id, regel_id=r.id) }}"
+               class="btn btn-sm btn-outline-danger">✖</a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not project.regels %}
+          <tr>
+            <td colspan="5" class="text-center text-muted">Nog geen materiaal toegevoegd.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+      <tfoot class="table-light">
+        <tr>
+          <td colspan="2" class="text-start">
+            <button class="btn btn-sm btn-outline-secondary" onclick="mergeTable('itemsTable', this)">🔄 Merge</button>
+          </td>
+          <td class="text-end">Subtotaal:</td>
+          <td>€ {{ "%.2f"|format(totaal_materiaal) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+	<!-- Eenmalige items -->
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table id="eenmaligTable" class="table mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Naam</th>
+          <th>Aantal</th>
+          <th>Prijs/stuk</th>
+          <th>Totaal</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in project.eenmalige_items %}
+        <tr>
+          <td>{{ e.naam }}</td>
+          <td>
+            <form method="post" action="{{ url_for('project_update_eenmalig_item', project_id=project.id, regel_id=e.id) }}" class="d-flex">
+              <input type="number" step="0.01" name="hoeveelheid" value="{{ e.hoeveelheid }}" class="form-control form-control-sm me-2" style="width: 90px;">
+              <button class="btn btn-sm btn-outline-primary">↻</button>
+            </form>
+          </td>
+          <td>€ {{ "%.2f"|format(e.prijs_snapshot) }}</td>
+          <td>€ {{ "%.2f"|format(e.hoeveelheid * e.prijs_snapshot) }}</td>
+          <td>
+            <a href="{{ url_for('project_remove_eenmalig_item', project_id=project.id, regel_id=e.id) }}"
+               class="btn btn-sm btn-outline-danger">✖</a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not project.eenmalige_items %}
+          <tr><td colspan="5" class="text-center text-muted">Nog geen eenmalige items toegevoegd.</td></tr>
+        {% endif %}
+      </tbody>
+      <tfoot class="table-light">
+        <tr>
+          <td colspan="3" class="text-end">Subtotaal:</td>
+          <td>€ {{ "%.2f"|format(totaal_eenmalig) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+
+    <!-- Filament -->
+    <div class="card mb-4">
+      <div class="table-responsive">
+        <table id="filamentTable" class="table mb-0">
+          <thead class="table-light"><tr><th>Filament</th><th>Lengte (m)</th><th>Kost</th><th></th></tr></thead>
+          <tbody>
+            {% for f in project.filament_regels %}
+            <tr>
+              <td>
+			  {% if f.filament.kleur %}
+                  <span style="display:inline-block;width:15px;height:15px;border-radius:50%;
+                               border:1px solid #000;background:{{ f.filament.kleur }};margin-left:5px;"></span>
+                {% endif %}
+                {{ f.filament.naam }}
+                
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('project_update_filament', project_id=project.id, regel_id=f.id) }}" class="d-flex">
+                  <input type="number" step="0.01" name="lengte" value="{{ f.lengte_meter }}" class="form-control form-control-sm me-2" style="width: 90px;">
+                  <button class="btn btn-sm btn-outline-primary">↻</button>
+                </form>
+              </td>
+              <td>€ {{ "%.2f"|format(f.lengte_meter * f.prijs_snapshot) }}</td>
+              <td><a href="{{ url_for('project_remove_filament', project_id=project.id, regel_id=f.id) }}" class="btn btn-sm btn-outline-danger">✖</a></td>
+            </tr>
+            {% endfor %}
+            {% if not project.filament_regels %}
+              <tr><td colspan="4" class="text-center text-muted">Nog geen filament toegevoegd.</td></tr>
+            {% endif %}
+          </tbody>
+          <tfoot class="table-light">
+            <tr>
+              <td colspan="2" class="text-start">
+                <button class="btn btn-sm btn-outline-secondary" onclick="mergeTable('filamentTable', this)">🔄 Merge</button>
+              </td>
+              <td class="text-end">
+                Totaal lengte: {{ "%.2f"|format(filament_totaal_m) }} m
+                <small class="text-muted">({{ "%.3f"|format(filament_kg) }} kg)</small>
+              </td>
+              <td>€ {{ "%.2f"|format(totaal_filament) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- Resin -->
+    <div class="card mb-4">
+      <div class="table-responsive">
+        <table id="resinTable" class="table mb-0">
+          <thead class="table-light"><tr><th>Resin</th><th>Hoeveelheid (g)</th><th>Kost</th><th></th></tr></thead>
+          <tbody>
+            {% for r in project.resin_regels %}
+            <tr>
+              <td>
+			  {% if r.resin.kleur %}
+                  <span style="display:inline-block;width:15px;height:15px;border-radius:50%;
+                               border:1px solid #000;background:{{ r.resin.kleur }};margin-left:5px;"></span>
+                {% endif %}
+                {{ r.resin.naam }}
+                
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('project_update_resin', project_id=project.id, regel_id=r.id) }}" class="d-flex">
+                  <input type="number" step="1" name="gram" value="{{ r.gewicht_gram }}" class="form-control form-control-sm me-2" style="width: 90px;">
+                  <button class="btn btn-sm btn-outline-primary">↻</button>
+                </form>
+              </td>
+              <td>€ {{ "%.2f"|format(r.gewicht_gram * r.prijs_snapshot) }}</td>
+              <td><a href="{{ url_for('project_remove_resin', project_id=project.id, regel_id=r.id) }}" class="btn btn-sm btn-outline-danger">✖</a></td>
+            </tr>
+            {% endfor %}
+            {% if not project.resin_regels %}
+              <tr><td colspan="4" class="text-center text-muted">Nog geen resin toegevoegd.</td></tr>
+            {% endif %}
+          </tbody>
+          <tfoot class="table-light">
+            <tr>
+              <td colspan="2" class="text-start">
+                <button class="btn btn-sm btn-outline-secondary" onclick="mergeTable('resinTable', this)">🔄 Merge</button>
+              </td>
+              <td class="text-end">
+                Totaal: {{ "%.0f"|format(resin_totaal_g) }} g
+                <small class="text-muted">({{ "%.3f"|format(resin_kg) }} kg)</small>
+              </td>
+              <td>€ {{ "%.2f"|format(totaal_resin) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- Apparaten -->
+	<div class="card mb-4">
+	  <div class="table-responsive">
+		<table id="apparaatTable" class="table mb-0">
+		  <thead class="table-light">
+			<tr>
+			  <th>Apparaat</th>
+			  <th>Minuten</th>
+			  <th>Kost</th>
+			  <th></th>
+			</tr>
+		  </thead>
+		  <tbody>
+			{% for a in project.apparaat_regels %}
+			<tr>
+			  <td>
+				{{ a.apparaat.naam }} ({{ a.vermogen_snapshot }} W)<br>
+				<small class="text-muted">
+				  {% set totaal_minuten = (a.uren*60)|int %}
+				  {{ totaal_minuten }} min = 
+				  {% set d = (totaal_minuten // (24*60)) %}
+				  {% set h = (totaal_minuten % (24*60)) // 60 %}
+				  {% set m = (totaal_minuten % 60) %}
+				  {{ d }}d {{ h }}u {{ m }}m
+				</small>
+			  </td>
+			  <td>
+				<form method="post" action="{{ url_for('project_update_apparaat', project_id=project.id, regel_id=a.id) }}" class="d-flex">
+				  <input type="number" step="1" name="minuten" value="{{ (a.uren * 60)|int }}" class="form-control form-control-sm me-2" style="width: 90px;">
+				  <button class="btn btn-sm btn-outline-primary">↻</button>
+				</form>
+			  </td>
+			  <td>€ {{ "%.2f"|format((a.vermogen_snapshot/1000) * a.uren * a.stroomprijs_snapshot) }}</td>
+			  <td><a href="{{ url_for('project_remove_apparaat', project_id=project.id, regel_id=a.id) }}" class="btn btn-sm btn-outline-danger">✖</a></td>
+			</tr>
+			{% endfor %}
+			{% if not project.apparaat_regels %}
+			  <tr><td colspan="4" class="text-center text-muted">Nog geen apparaatgebruik toegevoegd.</td></tr>
+			{% endif %}
+		  </tbody>
+		  <tfoot class="table-light">
+			<tr>
+			  <td class="text-start">
+				<button class="btn btn-sm btn-outline-secondary" onclick="mergeTable('apparaatTable', this)">🔄 Merge</button>
+			  </td>
+			  <td class="text-end">Totale tijd: {{ ap_dagen }}d {{ ap_uren }}u {{ ap_minuten }}m</td>
+			  <td>€ {{ "%.2f"|format(totaal_apparaten) }}</td>
+			  <td></td>
+			</tr>
+		  </tfoot>
+		</table>
+	  </div>
+	</div>
+
+	<!-- Werkuren -->
+	<div class="card mb-4">
+	  <div class="table-responsive">
+		<table id="werkurenTable" class="table mb-0">
+		  <thead class="table-light">
+			<tr>
+			  <th>Werkuren</th>
+			  <th>Minuten</th>
+			  <th>Kost per uur</th>
+			  <th>Totaal</th>
+			  <th></th>
+			</tr>
+		  </thead>
+		  <tbody>
+			{% for w in project.werkuren_regels %}
+			<tr>
+			  <td>
+				<small class="text-muted">
+				  {% set totaal_minuten = w.minuten %}
+				  {{ totaal_minuten }} min = 
+				  {% set d = (totaal_minuten // (24*60)) %}
+				  {% set h = (totaal_minuten % (24*60)) // 60 %}
+				  {% set m = (totaal_minuten % 60) %}
+				  {{ d }}d {{ h }}u {{ m }}m
+				</small>
+			  </td>
+			  <td>
+				<form method="post" action="{{ url_for('project_update_werkuren', project_id=project.id, regel_id=w.id) }}" class="d-flex">
+				  <input type="number" step="1" name="minuten" value="{{ w.minuten }}" class="form-control form-control-sm me-2" style="width: 90px;">
+				  <button class="btn btn-sm btn-outline-primary">↻</button>
+				</form>
+			  </td>
+			  <td>€ {{ "%.2f"|format(w.uurtarief_snapshot) }}</td>
+			  <td>€ {{ "%.2f"|format((w.minuten/60) * w.uurtarief_snapshot) }}</td>
+			  <td><a href="{{ url_for('project_remove_werkuren', project_id=project.id, regel_id=w.id) }}" class="btn btn-sm btn-outline-danger">✖</a></td>
+			</tr>
+			{% endfor %}
+			{% if not project.werkuren_regels %}
+			  <tr><td colspan="5" class="text-center text-muted">Nog geen werkuren toegevoegd.</td></tr>
+			{% endif %}
+		  </tbody>
+		  <tfoot class="table-light">
+			<tr>
+			  <td class="text-start">
+				<button class="btn btn-sm btn-outline-secondary" onclick="mergeTable('werkurenTable', this)">🔄 Merge</button>
+			  </td>
+			  <td colspan="2" class="text-end">Totale tijd: {{ w_dagen }}d {{ w_uren }}u {{ w_minuten }}m</td>
+			  <td>€ {{ "%.2f"|format(totaal_werkuren) }}</td>
+			  <td></td>
+			</tr>
+		  </tfoot>
+		</table>
+	  </div>
+	</div>
+</div>
+
+  <!-- Rechterkant: Toevoegen -->
+   <!-- Rechterkant: Toevoegen -->
+  <div class="col-md-5">
+  
+      <h5>Materiaal toevoegen (uit stock)</h5>
+      <form method="post" action="{{ url_for('project_add_item', project_id=project.id) }}">
+        <div class="mb-3">
+          <label class="form-label">Artikel</label>
+          <select id="artikel" class="form-select">
+            <option value="">-- Kies Artikel --</option>
+            {% for artikel in artikelen %}
+              <option value="{{ artikel }}">{{ artikel }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3" id="modelnummer-wrapper" style="display:none;">
+          <label class="form-label">Modelnummer</label>
+          <select id="modelnummer" class="form-select"></select>
+        </div>
+
+        <div class="mb-3" id="type-wrapper" style="display:none;">
+          <label class="form-label">Type</label>
+          <select id="type" class="form-select"></select>
+        </div>
+
+        <div class="mb-3" id="waarde-wrapper" style="display:none;">
+          <label class="form-label">Waarde</label>
+          <select id="waarde" class="form-select"></select>
+        </div>
+
+        <div class="mb-3" id="spanning-wrapper" style="display:none;">
+          <label class="form-label">Spanning</label>
+          <select id="spanning" class="form-select"></select>
+        </div>
+
+        <div class="mb-3" id="kleur-wrapper" style="display:none;">
+          <label class="form-label">Kleur</label>
+          <div id="kleur-buttons" class="d-flex flex-wrap gap-2"></div>
+          <input type="hidden" name="kleur" id="kleur">
+        </div>
+
+        <div class="mb-3" id="aantal-wrapper" style="display:none;">
+          <label class="form-label">Hoeveelheid</label>
+          <input type="number" step="0.01" id="hoeveelheid" name="hoeveelheid" class="form-control">
+        </div>
+
+        <!-- verborgen veld voor Flask -->
+        <input type="hidden" name="item_id" id="item_id">
+
+        <button type="submit" class="btn btn-primary">Toevoegen</button>
+      </form>
+
+      <script>
+document.getElementById("artikel").addEventListener("change", function() {
+  let artikel = this.value;
+  if (!artikel) return;
+  fetch(`/api/get_modelnummers/${artikel}`)
+    .then(res => res.json())
+    .then(data => {
+      let modelSelect = document.getElementById("modelnummer");
+      if (data.length > 0) {
+        modelSelect.innerHTML = '<option value="">-- Kies Modelnummer --</option>';
+        data.forEach(m => modelSelect.innerHTML += `<option value="${m}">${m}</option>`);
+        document.getElementById("modelnummer-wrapper").style.display = "block";
+      } else {
+        document.getElementById("modelnummer-wrapper").style.display = "none";
+        loadTypes(artikel, "null"); // direct door
+      }
+    });
+});
+
+document.getElementById("modelnummer").addEventListener("change", function() {
+  let artikel = document.getElementById("artikel").value;
+  let modelnummer = this.value || "null";
+  loadTypes(artikel, modelnummer);
+});
+
+function loadTypes(artikel, modelnummer) {
+  fetch(`/api/get_types/${artikel}/${modelnummer}`)
+    .then(res => res.json())
+    .then(data => {
+      let typeSelect = document.getElementById("type");
+      if (data.length > 0) {
+        typeSelect.innerHTML = '<option value="">-- Kies Type --</option>';
+        data.forEach(t => typeSelect.innerHTML += `<option value="${t}">${t}</option>`);
+        document.getElementById("type-wrapper").style.display = "block";
+      } else {
+        document.getElementById("type-wrapper").style.display = "none";
+        loadWaardes(artikel, modelnummer, "null"); // direct door
+      }
+    });
+}
+
+document.getElementById("type").addEventListener("change", function() {
+  let artikel = document.getElementById("artikel").value;
+  let modelnummer = document.getElementById("modelnummer").value || "null";
+  let type = this.value || "null";
+  loadWaardes(artikel, modelnummer, type);
+});
+
+function loadWaardes(artikel, modelnummer, type) {
+  fetch(`/api/get_waardes/${artikel}/${modelnummer}/${type}`)
+    .then(res => res.json())
+    .then(data => {
+      let waardeSelect = document.getElementById("waarde");
+      if (data.length > 0) {
+        waardeSelect.innerHTML = '<option value="">-- Kies Waarde --</option>';
+        data.forEach(v => waardeSelect.innerHTML += `<option value="${v}">${v}</option>`);
+        document.getElementById("waarde-wrapper").style.display = "block";
+      } else {
+        document.getElementById("waarde-wrapper").style.display = "none";
+        loadSpanningen(artikel, modelnummer, type, "null"); // direct door
+      }
+    });
+}
+
+document.getElementById("waarde").addEventListener("change", function() {
+  let artikel = document.getElementById("artikel").value;
+  let modelnummer = document.getElementById("modelnummer").value || "null";
+  let type = document.getElementById("type").value || "null";
+  let waarde = this.value || "null";
+  loadSpanningen(artikel, modelnummer, type, waarde);
+});
+
+function loadSpanningen(artikel, modelnummer, type, waarde) {
+  fetch(`/api/get_spanningen/${artikel}/${modelnummer}/${type}/${waarde}`)
+    .then(res => res.json())
+    .then(data => {
+      let spanningSelect = document.getElementById("spanning");
+      if (data.length > 0) {
+        spanningSelect.innerHTML = '<option value="">-- Kies Spanning --</option>';
+        data.forEach(s => spanningSelect.innerHTML += `<option value="${s}">${s}</option>`);
+        document.getElementById("spanning-wrapper").style.display = "block";
+      } else {
+        document.getElementById("spanning-wrapper").style.display = "none";
+        loadKleuren(artikel, modelnummer, type, waarde, "null"); // direct door
+      }
+    });
+}
+
+document.getElementById("spanning").addEventListener("change", function() {
+  let artikel = document.getElementById("artikel").value;
+  let modelnummer = document.getElementById("modelnummer").value || "null";
+  let type = document.getElementById("type").value || "null";
+  let waarde = document.getElementById("waarde").value || "null";
+  let spanning = this.value || "null";
+  loadKleuren(artikel, modelnummer, type, waarde, spanning);
+});
+
+function loadKleuren(artikel, modelnummer, type, waarde, spanning) {
+  fetch(`/api/get_kleuren/${artikel}/${modelnummer}/${type}/${waarde}/${spanning}`)
+    .then(res => res.json())
+    .then(kleuren => {
+      let container = document.getElementById("kleur-buttons");
+      container.innerHTML = "";
+      if (kleuren.length > 0) {
+        kleuren.forEach(k => {
+          let btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn";
+          btn.style.backgroundColor = k;
+          btn.style.width = "30px";
+          btn.style.height = "30px";
+          btn.style.borderRadius = "50%";
+          btn.style.border = "1px solid #ccc";
+          btn.onclick = () => {
+            document.getElementById("kleur").value = k;
+            [...container.children].forEach(c => c.style.outline = "");
+            btn.style.outline = "3px solid black";
+            getItemId(artikel, modelnummer, type, waarde, spanning, k);
+          };
+          container.appendChild(btn);
+        });
+        document.getElementById("kleur-wrapper").style.display = "block";
+      } else {
+        document.getElementById("kleur-wrapper").style.display = "none";
+        // Geen kleuren? Direct ID ophalen
+        getItemId(artikel, modelnummer, type, waarde, spanning, "null");
+      }
+    });
+}
+
+function getItemId(artikel, modelnummer, type, waarde="null", spanning="null", kleur="null") {
+  fetch(`/api/get_item_id/${artikel}/${modelnummer}/${type}?waarde=${waarde}&spanning=${spanning}&kleur=${encodeURIComponent(kleur)}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.id) {
+        document.getElementById("item_id").value = data.id;
+        document.getElementById("aantal-wrapper").style.display = "block";
+      }
+    });
+}
+</script>
+
+
+      <hr>
+
+		
+
+      <h5>Filament toevoegen</h5>
+      <form method="post" action="{{ url_for('project_add_filament', project_id=project.id) }}">
+        <div class="mb-3">
+          <label class="form-label">Filament</label>
+          <select id="filamentSelect" class="form-select">
+            <option value="">-- Kies filament --</option>
+            {% for naam in filaments|map(attribute='naam')|unique %}
+              <option value="{{ naam }}">{{ naam }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3" id="filament-kleur-wrapper" style="display:none;">
+          <label class="form-label">Kleur</label>
+          <div id="filament-kleuren" class="d-flex flex-wrap gap-2"></div>
+          <input type="hidden" name="filament_id" id="filament_id">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Lengte (m)</label>
+          <input type="number" step="0.01" name="lengte" class="form-control">
+        </div>
+        <button class="btn btn-primary">Toevoegen</button>
+      </form>
+
+      <script>
+      document.getElementById("filamentSelect").addEventListener("change", function() {
+        let naam = this.value;
+        if (!naam) return;
+        fetch(`/api/get_filament_kleuren/${naam}`)
+          .then(res => res.json())
+          .then(data => {
+            let container = document.getElementById("filament-kleuren");
+            container.innerHTML = "";
+            data.forEach(f => {
+              let btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn";
+              btn.style.backgroundColor = f.kleur;
+              btn.style.width = "30px";
+              btn.style.height = "30px";
+              btn.style.borderRadius = "50%";
+              btn.style.border = "1px solid #ccc";
+              btn.onclick = () => {
+                document.getElementById("filament_id").value = f.id;
+                [...container.children].forEach(c => c.style.outline = "");
+                btn.style.outline = "3px solid black";
+              };
+              container.appendChild(btn);
+            });
+            document.getElementById("filament-kleur-wrapper").style.display = "block";
+          });
+      });
+      </script>
+
+      <hr>
+
+      <h5>Resin toevoegen</h5>
+      <form method="post" action="{{ url_for('project_add_resin', project_id=project.id) }}">
+        <div class="mb-3">
+          <label class="form-label">Resin</label>
+          <select id="resin" class="form-select">
+            <option value="">-- Kies resin --</option>
+            {% for naam in resins|map(attribute='naam')|unique %}
+              <option value="{{ naam }}">{{ naam }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3" id="resin-kleur-wrapper" style="display:none;">
+          <label class="form-label">Kleur</label>
+          <div id="resin-kleur-buttons" class="d-flex flex-wrap gap-2"></div>
+          <input type="hidden" name="resin_id" id="resin_id">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Hoeveelheid (g)</label>
+          <input type="number" step="0.01" name="gewicht" class="form-control">
+        </div>
+        <button class="btn btn-primary">Toevoegen</button>
+      </form>
+
+      <script>
+      document.getElementById("resin").addEventListener("change", function() {
+        let naam = this.value;
+        if (!naam) return;
+        fetch(`/api/get_resin_kleuren/${naam}`)
+          .then(res => res.json())
+          .then(data => {
+            let container = document.getElementById("resin-kleur-buttons");
+            container.innerHTML = "";
+            data.forEach(r => {
+              let btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn";
+              btn.style.backgroundColor = r.kleur;
+              btn.style.width = "30px";
+              btn.style.height = "30px";
+              btn.style.borderRadius = "50%";
+              btn.style.border = "1px solid #ccc";
+              btn.onclick = () => {
+                document.getElementById("resin_id").value = r.id;
+                [...container.children].forEach(c => c.style.outline = "");
+                btn.style.outline = "3px solid black";
+              };
+              container.appendChild(btn);
+            });
+            document.getElementById("resin-kleur-wrapper").style.display = "block";
+          });
+      });
+	  
+	  
+	  
+
+      </script>
+
+      <hr>
+
+      <h5>Apparaatgebruik toevoegen</h5>
+<form method="post" action="{{ url_for('project_add_apparaat', project_id=project.id) }}">
+  <div class="mb-3">
+    <label class="form-label">Apparaat</label>
+    <select name="apparaat_id" class="form-select">
+      {% for ap in apparaten %}
+        <option value="{{ ap.id }}">{{ ap.naam }} ({{ ap.vermogen_watt }} W)</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Gebruikstijd (minuten)</label>
+    <div class="input-group">
+      <input type="number" step="1" id="minutenInput" name="minuten" class="form-control">
+      
+		<button type="button" 
+				class="btn btn-outline-secondary tijdcalculator-btn" 
+				data-target="apparaten" 
+				data-bs-toggle="modal" 
+				data-bs-target="#tijdCalculatorModal">
+		  Tijdcalculator
+		</button>
+    </div>
+  </div>
+
+  <button class="btn btn-primary">Toevoegen</button>
+</form>
+
+
+	<h5>Werkuren toevoegen</h5>
+<form method="post" action="{{ url_for('project_add_werkuren', project_id=project.id) }}">
+  <div class="mb-3">
+    <label class="form-label">Minuten</label>
+    <div class="input-group">
+      <input type="number" step="1" name="minuten" id="werkurenInput" class="form-control">
+      <button type="button" 
+              class="btn btn-outline-secondary tijdcalculator-btn" 
+              data-target="werkuren" 
+              data-bs-toggle="modal" 
+              data-bs-target="#tijdCalculatorModal">
+        Tijdcalculator
+      </button>
+    </div>
+  </div>
+  <button class="btn btn-primary">Toevoegen</button>
+</form>
+
+		<hr>
+	  <div class="card p-4">
+	 
+		<h5>Eenmalig item toevoegen</h5>
+<form method="post" action="{{ url_for('project_add_eenmalig_item', project_id=project.id) }}">
+  <div class="mb-3">
+    <label class="form-label">Naam</label>
+    <input type="text" name="naam" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Hoeveelheid</label>
+    <input type="number" step="0.01" name="hoeveelheid" value="1" class="form-control" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Prijs per stuk (€)</label>
+    <input type="number" step="0.01" name="prijs" class="form-control" required>
+  </div>
+  <button class="btn btn-primary">Toevoegen</button>
+</form>
+
+
+
+   <hr>
+<h5>Totaal projectkost</h5>
+<ul class="list-unstyled">
+  <li>Stock: € {{ "%.2f"|format(totaal_materiaal) }}</li>
+  <li>Filament: € {{ "%.2f"|format(totaal_filament) }} 
+      <small class="text-muted">({{ "%.3f"|format(filament_kg) }} kg)</small>
+  </li>
+  <li>Resin: € {{ "%.2f"|format(totaal_resin) }} 
+      <small class="text-muted">({{ "%.3f"|format(resin_kg) }} kg)</small>
+  </li>
+  <li>Apparaten: € {{ "%.2f"|format(totaal_apparaten) }}</li>
+  <li>Werkuren: € {{ "%.2f"|format(totaal_werkuren) }} 
+      <small class="text-muted">({{ dagen }}d {{ uren }}u {{ minuten }}m)</small>
+  </li>
+  <li>Eenmalig: € {{ "%.2f"|format(totaal_eenmalig) }}</li>
+</ul>
+<p class="display-6 fw-bold">€ {{ "%.2f"|format(totaal_project) }}</p>
+
+
+
+<!-- Tijdcalculator Modal -->
+<div class="modal fade" id="tijdCalculatorModal" tabindex="-1" aria-labelledby="tijdCalculatorLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="tijdCalculatorLabel">Tijdcalculator</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Dagen</label>
+          <input type="number" id="dagenInput" class="form-control" value="0" min="0">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Uren</label>
+          <input type="number" id="urenInput" class="form-control" value="0" min="0" max="23">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Minuten</label>
+          <input type="number" id="minutenExtraInput" class="form-control" value="0" min="0" max="59">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuleren</button>
+        <button type="button" class="btn btn-primary" id="berekenTijdBtn">Bereken</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  let currentTarget = null;
+
+  // sla op of de knop van apparaten of werkuren komt
+  document.querySelectorAll(".tijdcalculator-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      currentTarget = this.dataset.target; // "apparaten" of "werkuren"
+    });
+  });
+
+  document.getElementById("berekenTijdBtn").addEventListener("click", function() {
+    let dagen = parseInt(document.getElementById("dagenInput").value) || 0;
+    let uren = parseInt(document.getElementById("urenInput").value) || 0;
+    let minutenExtra = parseInt(document.getElementById("minutenExtraInput").value) || 0;
+
+    let totaalMinuten = (dagen * 24 * 60) + (uren * 60) + minutenExtra;
+
+    if (currentTarget === "apparaten") {
+      document.getElementById("minutenInput").value = totaalMinuten;
+    } else if (currentTarget === "werkuren") {
+      document.getElementById("werkurenInput").value = totaalMinuten;
+    }
+	console.log("Bereken klik, currentTarget:", currentTarget, "totaal:", totaalMinuten);
+
+
+    // modal sluiten
+    const modalEl = document.getElementById("tijdCalculatorModal");
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+  });
+});
+</script>
+{% endblock %}
+
+

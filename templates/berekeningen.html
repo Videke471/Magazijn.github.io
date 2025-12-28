@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Berekeningen</h3>
+</div>
+
+<div class="row g-4">
+  <!-- WET VAN OHM -->
+  <div class="col-lg-6">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Wet van Ohm</h5>
+        <button class="btn btn-sm btn-outline-secondary" id="ohmResetBtn">Reset</button>
+      </div>
+      <p class="text-muted mb-3">Vul minstens <b>2</b> velden in (in SI-eenheden), klik op “Bereken”.</p>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Spanning U (V)</label>
+          <input type="number" step="any" class="form-control" id="ohmU" placeholder="V">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Stroom I (A)</label>
+          <div class="input-group">
+            <input type="number" step="any" class="form-control" id="ohmI" placeholder="A">
+            <button class="btn btn-outline-secondary" type="button" id="ohmIToA">mA→A</button>
+          </div>
+          <small class="text-muted">Tip: zet mA snel om naar A.</small>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Weerstand R (Ω)</label>
+          <input type="number" step="any" class="form-control" id="ohmR" placeholder="Ohm">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Vermogen P (W)</label>
+          <input type="number" step="any" class="form-control" id="ohmP" placeholder="Watt">
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" id="ohmCalcBtn">Bereken</button>
+      </div>
+
+      <div class="mt-3" id="ohmMsg"></div>
+    </div>
+  </div>
+
+  <!-- LED CALCULATOR -->
+<div class="col-lg-6">
+  <div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">LED-calculator (serieweerstand)</h5>
+      <button class="btn btn-sm btn-outline-secondary" id="ledResetBtn">Reset</button>
+    </div>
+    <p class="text-muted mb-3">Kies LED-kleur, aantal, voeding en gewenste stroom → bereken serieweerstand en dissipatie.</p>
+
+    <style>
+      .color-dot {
+        display:inline-block;width:18px;height:18px;border-radius:50%;
+        border:1px solid #000; vertical-align:middle; margin-right:6px;
+      }
+    </style>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">LED-kleur (typische Vf)</label>
+        <select id="ledKleur" class="form-select"></select>
+        <small class="text-muted">Typische voorwaartse spanning (Vf) per kleur.</small>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Aantal LEDs</label>
+        <input type="number" id="ledAantal" class="form-control" value="1" min="1" step="1">
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">Stroom (mA)</label>
+        <input type="number" step="any" id="ledStroommA" class="form-control" value="20">
+      </div>
+
+      <div class="col-md-12">
+        <label class="form-label">Voedingsspanning</label>
+        <div class="d-flex flex-wrap gap-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="ledVs" id="vs3" value="3" checked>
+            <label class="form-check-label" for="vs3">3V</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="ledVs" id="vs5" value="5">
+            <label class="form-check-label" for="vs5">5V</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="ledVs" id="vs12" value="12">
+            <label class="form-check-label" for="vs12">12V</label>
+          </div>
+          <div class="input-group" style="max-width:240px;">
+            <span class="input-group-text">Custom</span>
+            <input type="number" step="any" id="ledVsCustom" class="form-control" placeholder="V">
+            <button class="btn btn-outline-secondary" type="button" id="ledUseCustom">Gebruik</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-12">
+        <div class="alert alert-secondary mb-0">
+          <div><b>Resultaat:</b></div>
+          <div id="ledResult">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-primary" id="ledCalcBtn">Bereken</button>
+    </div>
+  </div>
+</div>
+
+  <!-- SERIE / PARALLEL WEERSTANDEN -->
+  <div class="col-12">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Serie- en parallelweerstanden</h5>
+        <button class="btn btn-sm btn-outline-secondary" id="spResetBtn">Reset</button>
+      </div>
+      <p class="text-muted mb-3">Voeg één of meer R-waarden (Ω) toe en kies de configuratie.</p>
+
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="spMode" id="modeSerie" value="serie" checked>
+          <label class="form-check-label" for="modeSerie">Serie</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="spMode" id="modeParallel" value="parallel">
+          <label class="form-check-label" for="modeParallel">Parallel</label>
+        </div>
+
+        <button class="btn btn-outline-primary btn-sm" id="addR">+ Voeg R toe</button>
+      </div>
+
+      <div id="rList" class="row g-2">
+        <!-- dynamische R-inputs -->
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" id="spCalcBtn">Bereken</button>
+      </div>
+
+      <div class="mt-3" id="spResult"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ============== WET VAN OHM ==============
+(function() {
+  const U = document.getElementById('ohmU');
+  const I = document.getElementById('ohmI');
+  const R = document.getElementById('ohmR');
+  const P = document.getElementById('ohmP');
+  const msg = document.getElementById('ohmMsg');
+
+  function val(x){ const v = parseFloat(x.value); return isFinite(v) ? v : null; }
+  function set(x, v){ if (v !== null && isFinite(v)) x.value = (+v.toFixed(6)).toString(); }
+
+  function countFilled(){
+    return [U,I,R,P].reduce((n,el)=> n + (val(el) !== null ? 1 : 0), 0);
+  }
+
+  function calculate() {
+    msg.innerHTML = '';
+    const u = val(U), i = val(I), r = val(R), p = val(P);
+    if (countFilled() < 2) {
+      msg.innerHTML = '<div class="alert alert-warning">Vul minstens 2 velden in.</div>';
+      return;
+    }
+
+    // Bereken systematisch op basis van combinaties
+    let Uv = u, Iv = i, Rv = r, Pv = p;
+
+    // Relaties:
+    // U = I * R
+    // P = U * I = I^2 * R = U^2 / R
+
+    // 1) Als U en I → R, P
+    if (Uv!==null && Iv!==null) { Rv = Uv / Iv; Pv = Uv * Iv; }
+
+    // 2) Als U en R → I, P
+    if (Uv!==null && Rv!==null) { Iv = Uv / Rv; Pv = Uv * Iv; }
+
+    // 3) Als I en R → U, P
+    if (Iv!==null && Rv!==null) { Uv = Iv * Rv; Pv = Uv * Iv; }
+
+    // 4) Als U en P → I, R
+    if (Uv!==null && Pv!==null) { Iv = Pv / Uv; Rv = Uv / Iv; }
+
+    // 5) Als I en P → U, R
+    if (Iv!==null && Pv!==null) { Uv = Pv / Iv; Rv = Uv / Iv; }
+
+    // 6) Als R en P → U, I
+    if (Rv!==null && Pv!==null && Rv>0) { Iv = Math.sqrt(Pv / Rv); Uv = Iv * Rv; }
+
+    // Schrijf terug
+    set(U, Uv);
+    set(I, Iv);
+    set(R, Rv);
+    set(P, Pv);
+
+    msg.innerHTML = '<div class="alert alert-success">Berekening klaar.</div>';
+  }
+
+  document.getElementById('ohmCalcBtn').addEventListener('click', calculate);
+  document.getElementById('ohmResetBtn').addEventListener('click', () => {
+    [U,I,R,P].forEach(el => el.value = '');
+    msg.innerHTML = '';
+  });
+  document.getElementById('ohmIToA').addEventListener('click', ()=>{
+    const v = parseFloat(I.value);
+    if (isFinite(v)) I.value = (v/1000).toString();
+  });
+})();
+
+// ============== LED CALCULATOR ==============
+(function() {
+  const LEDS = [
+    {naam:'Rood',   vf:1.8,  kleur:'#ff0000'},
+    {naam:'Amber',  vf:2.0,  kleur:'#ffbf00'},
+    {naam:'Geel',   vf:2.0,  kleur:'#ffff00'},
+    {naam:'Groen',  vf:2.1,  kleur:'#00cc00'},
+    {naam:'Blauw',  vf:3.0,  kleur:'#0066ff'},
+    {naam:'Wit',    vf:3.2,  kleur:'#ffffff'},
+    {naam:'UV',     vf:3.3,  kleur:'#a68cff'},
+    {naam:'IR',     vf:1.3,  kleur:'#800000'},
+  ];
+
+  const sel = document.getElementById('ledKleur');
+  LEDS.forEach((led, idx)=>{
+    const opt = document.createElement('option');
+    opt.value = idx;
+    opt.innerHTML = `<span class="color-dot" style="background:${led.kleur};"></span>${led.naam} — Vf ≈ ${led.vf} V`;
+    sel.appendChild(opt);
+  });
+
+  const aantal = document.getElementById('ledAantal');
+  const stroom = document.getElementById('ledStroommA');
+  const resDiv = document.getElementById('ledResult');
+  const useCustom = document.getElementById('ledUseCustom');
+  const vsCustom  = document.getElementById('ledVsCustom');
+  const calcBtn   = document.getElementById('ledCalcBtn');
+  const resetBtn  = document.getElementById('ledResetBtn');
+
+  function getVs() {
+    const radios = document.querySelectorAll('input[name="ledVs"]');
+    for (const r of radios) if (r.checked) return parseFloat(r.value);
+    return null;
+  }
+
+  useCustom.addEventListener('click', ()=>{
+    const v = parseFloat(vsCustom.value);
+    if (!isFinite(v)) return;
+    const r12 = document.getElementById('vs12');
+    r12.value = v;
+    r12.checked = true;
+  });
+
+  function berekenLed() {
+    resDiv.innerHTML = '—';
+    const idx = parseInt(sel.value,10);
+    if (!isFinite(idx) || idx < 0 || idx >= LEDS.length){ resDiv.innerHTML = 'Kies een LED-kleur.'; return; }
+
+    const vf = LEDS[idx].vf;
+    const n = parseInt(aantal.value,10) || 1;
+    const vs = getVs();
+    const imA = parseFloat(stroom.value);
+    if (!isFinite(vs) || !isFinite(imA) || imA <= 0) {
+      resDiv.innerHTML = 'Geef een geldige voeding en stroom (mA).';
+      return;
+    }
+    const I = imA / 1000.0;     // A
+    const Vled = n * vf;        // totale spanning over LEDs
+    const Vr = vs - Vled;       // spanning over weerstand
+    if (Vr <= 0) {
+      resDiv.innerHTML = `Voeding te laag: Vs (${vs} V) ≤ n*Vf (${Vled} V).`;
+      return;
+    }
+    const R = Vr / I;
+    const P_R = I*I*R;
+    const P_LED = Vled * I;
+
+    resDiv.innerHTML = `
+      <div>
+        <span class="color-dot" style="background:${LEDS[idx].kleur};"></span>
+        <b>${n}× ${LEDS[idx].naam}</b> — Vf ≈ ${vf.toFixed(2)} V (totaal ${Vled.toFixed(2)} V)
+      </div>
+      <div>Serieweerstand: <b>${R.toFixed(0)} Ω</b></div>
+      <div>Dissipatie weerstand: <b>${P_R.toFixed(3)} W</b> → kies minstens ${adviesWatt(P_R)}</div>
+      <div>LED-vermogen totaal: ${P_LED.toFixed(3)} W</div>
+      <div>Spanning over R: ${Vr.toFixed(3)} V</div>
+    `;
+  }
+
+  function adviesWatt(p){
+    if (p <= 0.125) return '0.25 W';
+    if (p <= 0.25)  return '0.5 W';
+    if (p <= 0.5)   return '1 W';
+    if (p <= 1)     return '2 W';
+    if (p <= 2)     return '3 W';
+    return '≥ 5 W';
+  }
+
+  calcBtn.addEventListener('click', berekenLed);
+  resetBtn.addEventListener('click', ()=>{
+    document.getElementById('vs3').checked = true;
+    vsCustom.value = '';
+    stroom.value = 20;
+    aantal.value = 1;
+    sel.selectedIndex = 0;
+    resDiv.innerHTML = '—';
+  });
+})();
+
+
+// ============== SERIE / PARALLEL ==============
+(function() {
+  const list = document.getElementById('rList');
+  const addBtn = document.getElementById('addR');
+  const res = document.getElementById('spResult');
+  const calcBtn = document.getElementById('spCalcBtn');
+  const resetBtn = document.getElementById('spResetBtn');
+
+  function addRow(value=''){
+    const col = document.createElement('div'); col.className = 'col-md-3';
+    col.innerHTML = `
+      <div class="input-group">
+        <span class="input-group-text">R (Ω)</span>
+        <input type="number" step="any" class="form-control spR" value="${value}">
+        <button class="btn btn-outline-danger" type="button">✖</button>
+      </div>
+    `;
+    const btn = col.querySelector('button');
+    btn.addEventListener('click', ()=> col.remove());
+    list.appendChild(col);
+  }
+
+  addBtn.addEventListener('click', ()=> addRow());
+
+  // start met 2 rijen
+  addRow(); addRow();
+
+  function calc(){
+    res.innerHTML = '';
+    const mode = document.getElementById('modeSerie').checked ? 'serie' : 'parallel';
+    const vals = [...list.querySelectorAll('.spR')]
+      .map(inp => parseFloat(inp.value))
+      .filter(v => isFinite(v) && v > 0);
+
+    if (vals.length === 0) { res.innerHTML = '<div class="alert alert-warning">Geef minstens één geldige R op.</div>'; return; }
+
+    let Rt = null;
+    if (mode === 'serie') {
+      Rt = vals.reduce((a,b)=>a+b,0);
+    } else {
+      const inv = vals.reduce((a,b)=> a + (1/b), 0);
+      if (inv <= 0) { res.innerHTML = '<div class="alert alert-danger">Ongeldige invoer voor parallel.</div>'; return; }
+      Rt = 1 / inv;
+    }
+    res.innerHTML = `
+      <div class="alert alert-info mb-0">
+        Configuratie: <b>${mode}</b><br>
+        ${vals.length} weerstand(en) → R<sub>totaal</sub> = <b>${Rt.toFixed(3)} Ω</b>
+      </div>
+    `;
+  }
+
+  calcBtn.addEventListener('click', calc);
+  resetBtn.addEventListener('click', ()=>{
+    list.innerHTML = '';
+    addRow(); addRow();
+    res.innerHTML = '';
+    document.getElementById('modeSerie').checked = true;
+  });
+})();
+</script>
+{% endblock %}

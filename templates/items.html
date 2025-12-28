@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Magazijn</h3>
+
+  <div class="d-flex mb-3">
+    <!-- Lege select, JS vult opties dynamisch uit de tabel -->
+    <select id="filterSelect" class="form-select" multiple style="min-width:250px;"></select>
+    <button id="resetFilter" class="btn btn-outline-secondary ms-2">Reset</button>
+  </div>
+
+  <a href="{{ url_for('item_new') }}" class="btn btn-primary ms-2">+ Nieuw item</a>
+</div>
+
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<!-- DataTables CSS & JS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<!-- ✅ FixedHeader extension -->
+<link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.bootstrap5.min.css">
+<script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
+
+<style>
+  /* Cel groeit mee, geen afsnijding */
+  .table td, .table th {
+    white-space: normal !important;
+    word-wrap: break-word;
+    vertical-align: middle;
+  }
+
+  /* ✅ Header vastzetten */
+  table.dataTable thead th {
+    background-color: #f8f9fa; /* zelfde als .table-light */
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+</style>
+
+<div class="card">
+  <div class="table-responsive">
+    <table id="magazijnTable" class="table table-striped mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Artikel</th>
+          <th>Modelnummer</th>
+          <th>Type</th>
+          <th>Waarde</th>
+          <th>Spanning</th>
+          <th>Kleur</th>
+          <th>Prijs (€)</th>
+          <th>Voorraad</th>
+          <th>Bestel-URL</th>
+          <th>Acties</th>
+          <th>Info</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+          <tr>
+            <td>{{ it.artikel or "" }}</td>
+            <td>{{ it.modelnummer or "" }}</td>
+            <td>{{ it.type or "" }}</td>
+            <td>{{ it.waarde or "" }}</td>
+            <td>{{ it.spanning or "" }}</td>
+            <td>
+              {% if it.kleur %}
+                {% if it.kleur == "rgb" %}
+                  <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                               background:linear-gradient(90deg, red, green, blue);border:1px solid #000;"
+                        title="RGB"></span>
+                {% elif it.kleur == "vuur" %}
+                  <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                               background:linear-gradient(90deg, red, orange, yellow);border:1px solid #000;"
+                        title="Vuur effect"></span>
+                {% else %}
+                  <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                               background-color:{{ it.kleur }};border:1px solid #000;"
+                        title="{{ it.kleur }}"></span>
+                {% endif %}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>€ {{ "%.2f"|format(it.prijs) }}</td>
+            <td>{{ it.voorraad }}</td>
+            <td>
+              {% if it.bestel_url %}
+                {% if it.bestel_url.startswith("http") %}
+                  <a href="{{ it.bestel_url }}" target="_blank">Link</a>
+                {% else %}
+                  {{ it.bestel_url }}
+                {% endif %}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('item_edit', item_id=it.id) }}" 
+                 class="btn btn-sm btn-outline-secondary">Bewerken</a>
+              <a href="{{ url_for('item_delete', id=it.id) }}" 
+                 class="btn btn-sm btn-outline-danger"
+                 onclick="return confirm('Weet je zeker dat je dit item wilt verwijderen?');">
+                Verwijderen
+              </a>
+            </td>
+            <td>
+              {% if it.notities %}
+                <i class="bi bi-info-circle text-primary"
+                   data-bs-toggle="tooltip"
+                   data-bs-placement="top"
+                   data-bs-html="true"
+                   data-bs-title="{{ it.notities | replace('\n', '<br>') }}">
+                </i>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        {% if not items %}
+          <tr><td colspan="11" class="text-center text-muted">Nog geen items.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+$(function () {
+  // ===== DataTables activeren =====
+  const table = $('#magazijnTable').DataTable({
+    paging: false,
+    info: false,
+    ordering: true,
+    searching: true,
+    columnDefs: [
+      { targets: [6,7], type: 'num' }
+    ],
+    language: {
+      url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/nl-NL.json"
+    }
+  });
+
+  // ✅ FixedHeader activeren
+  new $.fn.dataTable.FixedHeader(table);
+
+  // ===== FilterSelect vullen =====
+  function buildFilterOptionsFromTable() {
+    const names = [];
+    $('#magazijnTable tbody tr td:first-child').each(function () {
+      const txt = $(this).text().trim();
+      if (txt && !names.includes(txt)) names.push(txt);
+    });
+    names.sort((a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' }));
+
+    const $sel = $('#filterSelect');
+    $sel.empty();
+    names.forEach(n => $sel.append(new Option(n, n, false, false)));
+  }
+
+  buildFilterOptionsFromTable();
+
+  $('#filterSelect')
+    .select2({
+      placeholder: '🔍 Filter op artikel...',
+      allowClear: true,
+      width: 'resolve'
+    })
+    .on('change', function () {
+      const selected = ($(this).val() || []).map(v => v.toLowerCase().trim());
+      table.rows().every(function () {
+        const artikel = this.data()[0].toString().toLowerCase().trim();
+        const show = (selected.length === 0 || selected.includes(artikel));
+        $(this.node()).toggle(show);
+      });
+    });
+
+  $('#resetFilter').on('click', function () {
+    $('#filterSelect').val(null).trigger('change');
+    table.rows().every(function () { $(this.node()).show(); });
+  });
+
+  // ===== Tooltips initialiseren =====
+  const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+  tooltipTriggerList.map(function (el) {
+    return new bootstrap.Tooltip(el, { html: true, container: 'body' })
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Instellingen → Elektriciteit</h3>
+
+<div class="card p-4 mb-4">
+  <form method="post" class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">Stroomprijs (€/kWh)</label>
+      <input type="number" step="0.001" name="prijs" class="form-control" value="{{ prijs }}">
+    </div>
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-primary mt-4">Opslaan</button>
+    </div>
+  </form>
+</div>
+
+<div class="card p-4">
+  <h5>Kosten berekenen</h5>
+  <form method="get" class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">Apparaat</label>
+      <select name="app_id" class="form-select">
+        {% for ap in apparaten %}
+        <option value="{{ ap.id }}" {% if selected_app and selected_app.id == ap.id %}selected{% endif %}>
+          {{ ap.naam }} ({{ ap.vermogen_watt }}W)
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label">Gebruikstijd (minuten)</label>
+      <input type="number" step="1" name="minuten" class="form-control" value="{{ minuten if minuten is not none }}">
+    </div>
+
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-outline-primary mt-4">Bereken</button>
+    </div>
+  </form>
+
+  {% if selected_app and minuten is not none %}
+    <hr>
+    <h5>Resultaat</h5>
+    <p>{{ selected_app.naam }} ({{ selected_app.vermogen_watt }}W) × {{ minuten }} min × €{{ prijs }}/kWh</p>
+    <p class="display-6">€ {{ "%.2f"|format(kost) }}</p>
+  {% endif %}
+</div>
+{% endblock %}

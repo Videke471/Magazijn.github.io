@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card p-4">
+      <h5>Items in magazijn</h5>
+      <p class="display-6">{{ items }}</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4">
+      <h5>Projecten</h5>
+      <p class="display-6">{{ projecten }}</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4">
+      <h5>Totale voorraadwaarde</h5>
+      <p class="display-6">€ {{ "%.2f"|format(waarde) }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="row mt-4">
+  <!-- 🔹 Linkerzijde: bestaande lage voorraad + bestellijst -->
+  <div class="col-md-6">
+    <div class="card p-4">
+      <h5>Lage voorraad</h5>
+
+      {% if low_items or low_filaments or low_resins %}
+        <ul class="list-group mb-3">
+
+          <!-- Items -->
+          {% for item in low_items %}
+          <li class="list-group-item">
+            <div class="row align-items-center">
+              <div class="col d-flex align-items-center">
+                {% if item.kleur %}
+                  <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                               background-color:{{ item.kleur }};border:1px solid #000;"
+                        class="me-2" title="{{ item.kleur }}"></span>
+                {% endif %}
+                <div>
+                  <strong>🛠 {{ item.artikel }}</strong>
+                  {% if item.modelnummer %}<span class="text-muted">[{{ item.modelnummer }}]</span>{% endif %}
+                  {% if item.type %}<span class="text-muted">({{ item.type }})</span>{% endif %}
+                  {% if item.waarde %}<span class="text-muted">{{ item.waarde }}</span>{% endif %}
+                  {% if item.spanning %}<span class="text-muted">{{ item.spanning }}</span>{% endif %}
+                  ({{ item.voorraad }} {{ item.eenheid }} op voorraad)
+                  {% if item.besteld %}
+                    <span class="badge bg-info ms-2">📋 Reeds besteld</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="col-auto d-flex align-items-center gap-2">
+                <span class="badge bg-danger">Min: {{ item.minimum_stock }}</span>
+                {% if not item.besteld %}
+                  <form method="post" action="{{ url_for('mark_item_besteld', item_id=item.id) }}">
+                    <button class="btn btn-sm btn-outline-primary">Besteld</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+
+          <!-- Filamenten -->
+          {% for f in low_filaments %}
+          <li class="list-group-item">
+            <div class="row align-items-center">
+              <div class="col d-flex align-items-center">
+                {% if f.kleur %}
+                  <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                               background-color:{{ f.kleur }};border:1px solid #000;"
+                        class="me-2" title="{{ f.kleur }}"></span>
+                {% endif %}
+                <div>
+                  <strong>🎨 Filament: {{ f.naam }}</strong>
+                  ({{ "%.2f"|format(f.voorraad_kg) }} kg op voorraad)
+                  {% if f.besteld %}
+                    <span class="badge bg-info ms-2">📋 Reeds besteld</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="col-auto d-flex align-items-center gap-2">
+                <span class="badge bg-danger">Min: {{ "%.2f"|format(f.minimum_stock) }} kg</span>
+                {% if not f.besteld %}
+                  <form method="post" action="{{ url_for('mark_filament_besteld', filament_id=f.id) }}">
+                    <button class="btn btn-sm btn-outline-primary">Besteld</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+
+          <!-- Resin -->
+          {% for r in low_resins %}
+          <li class="list-group-item">
+            <div class="row align-items-center">
+              <div class="col">
+                <strong>🧪 Resin: {{ r.naam }}</strong>
+                (
+                  {% if (r.voorraad_kg or 0) >= 1 %}
+                    {{ "%.2f"|format(r.voorraad_kg) }} kg
+                  {% else %}
+                    {{ ((r.voorraad_kg or 0) * 1000)|round|int }} g
+                  {% endif %}
+                  op voorraad
+                )
+                {% if r.besteld %}
+                  <span class="badge bg-info ms-2">📋 Reeds besteld</span>
+                {% endif %}
+              </div>
+              <div class="col-auto d-flex align-items-center gap-2">
+                <span class="badge bg-danger">
+                  Min:
+                  {% if (r.minimum_stock or 0) >= 1 %}
+                    {{ "%.2f"|format(r.minimum_stock) }} kg
+                  {% else %}
+                    {{ ((r.minimum_stock or 0) * 1000)|round|int }} g
+                  {% endif %}
+                </span>
+                {% if not r.besteld %}
+                  <form method="post" action="{{ url_for('mark_resin_besteld', resin_id=r.id) }}">
+                    <button class="btn btn-sm btn-outline-primary">Besteld</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+
+        </ul>
+      {% else %}
+        <p class="text-muted">Alle voorraden zijn op peil ✅</p>
+      {% endif %}
+    </div>
+
+    <!-- Besteld blok -->
+    {% if besteld_items or besteld_filaments or besteld_resins %}
+<div class="card p-4 mt-3">
+  <h5>📋 Besteld</h5>
+  <ul class="list-group">
+
+    <!-- 🛠 Items -->
+    {% for item in besteld_items %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center">
+        {% if item.kleur %}
+          <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                       background-color:{{ item.kleur }};border:1px solid #000;"
+                class="me-2" title="{{ item.kleur }}"></span>
+        {% endif %}
+        <div>
+          <strong>🛠 {{ item.artikel }}</strong>
+          {% if item.modelnummer %}<span class="text-muted">[{{ item.modelnummer }}]</span>{% endif %}
+          {% if item.type %}<span class="text-muted">({{ item.type }})</span>{% endif %}
+          {% if item.waarde %}<span class="text-muted">{{ item.waarde }}</span>{% endif %}
+          {% if item.spanning %}<span class="text-muted">{{ item.spanning }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('item_ontvangen', item_id=item.id) }}" class="d-flex gap-2">
+          <input type="number" name="aantal" step="any" min="0"
+                 class="form-control form-control-sm" style="width: 100px;" placeholder="+ aantal">
+          <button type="submit" class="btn btn-success btn-sm">Ontvangen</button>
+        </form>
+        <form method="post" action="{{ url_for('undo_besteld', item_id=item.id) }}">
+          <button type="submit" class="btn btn-danger btn-sm">❌</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+
+    <!-- 🎨 Filamenten -->
+    {% for f in besteld_filaments %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center">
+        {% if f.kleur %}
+          <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                       background-color:{{ f.kleur }};border:1px solid #000;"
+                class="me-2" title="{{ f.kleur }}"></span>
+        {% endif %}
+        <strong>🎨 Filament: {{ f.naam }}</strong>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('filament_ontvangen', filament_id=f.id) }}" class="d-flex gap-2">
+          <input type="number" name="kg" step="0.01" min="0"
+                 class="form-control form-control-sm" style="width: 100px;" placeholder="+ kg">
+          <button type="submit" class="btn btn-success btn-sm">Ontvangen</button>
+        </form>
+        <form method="post" action="{{ url_for('undo_filament_besteld', filament_id=f.id) }}">
+          <button type="submit" class="btn btn-danger btn-sm">❌</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+
+    <!-- 🧪 Resins -->
+    {% for r in besteld_resins %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <strong>🧪 Resin: {{ r.naam }}</strong>
+      <div class="d-flex align-items-center gap-2">
+        <form method="post" action="{{ url_for('resin_ontvangen', resin_id=r.id) }}" class="d-flex gap-2">
+          <input type="number" name="kg" step="0.01" min="0"
+                 class="form-control form-control-sm" style="width: 100px;" placeholder="+ kg">
+          <button type="submit" class="btn btn-success btn-sm">Ontvangen</button>
+        </form>
+        <form method="post" action="{{ url_for('undo_resin_besteld', resin_id=r.id) }}">
+          <button type="submit" class="btn btn-danger btn-sm">❌</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+
+  </ul>
+</div>
+{% endif %}
+
+  </div>
+
+<div class="col-md-6">
+  <div class="card p-4">
+    	<div class="d-flex justify-content-between align-items-center mb-3">
+  <h5>🎨 Verfjes</h5>
+  <a href="{{ url_for('verf_pdf') }}" class="btn btn-outline-danger">📄 Exporteer PDF</a>
+</div>
+
+    <form method="post" action="{{ url_for('verf_new') }}" class="d-flex mb-3">
+      <input type="text" name="naam" class="form-control me-2" placeholder="Naam verfje" required>
+      <input type="color" name="kleur" class="form-control form-control-color me-2" value="#000000" title="Kies kleur">
+      <button class="btn btn-primary">➕ Toevoegen</button>
+    </form>
+
+    <ul class="list-group mb-3">
+  {% for v in verfjes if not v.besteld %}
+  <li class="list-group-item d-flex justify-content-between align-items-center">
+    <div>
+      {% if v.kleur %}
+        <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                     background-color:{{ v.kleur }};border:1px solid #000;" class="me-2"></span>
+      {% endif %}
+      <strong>{{ v.naam }}</strong>
+    </div>
+    <div class="d-flex gap-2">
+      <!-- ✏️ Bewerken -->
+      <form method="post" action="{{ url_for('verf_edit', verf_id=v.id) }}" class="d-flex">
+        <input type="text" name="naam" value="{{ v.naam }}" 
+               class="form-control form-control-sm me-2" style="width:150px;">
+        <button class="btn btn-sm btn-secondary">✏️</button>
+      </form>
+      <!-- ❌ Verwijderen -->
+      <form method="post" action="{{ url_for('verf_delete', verf_id=v.id) }}"
+            onsubmit="return confirm('Weet je zeker dat je {{ v.naam }} wilt verwijderen?');">
+        <button class="btn btn-sm btn-danger">❌</button>
+      </form>
+      <!-- Bestel -->
+      <form method="post" action="{{ url_for('verf_bestel', verf_id=v.id) }}">
+        <button class="btn btn-sm btn-warning">Bestel</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+  {% if not verfjes %}
+  <li class="list-group-item text-muted">Nog geen verfjes toegevoegd.</li>
+  {% endif %}
+</ul>
+
+  </div>
+
+  <!-- Bestellijst -->
+  {% if verf_besteld %}
+  <div class="card p-4 mt-3">
+    <h5>📋 Verf bestellijst</h5>
+    <ul class="list-group">
+  {% for v in verf_besteld %}
+  <li class="list-group-item d-flex justify-content-between align-items-center">
+    <div>
+      {% if v.kleur %}
+        <span style="display:inline-block;width:20px;height:20px;border-radius:50%;
+                     background-color:{{ v.kleur }};border:1px solid #000;" class="me-2"></span>
+      {% endif %}
+      <strong>{{ v.naam }}</strong>
+    </div>
+    <div class="d-flex gap-2">
+      <!-- Ontvangen -->
+      <form method="post" action="{{ url_for('verf_ontvangen', verf_id=v.id) }}"
+            onsubmit="return confirm('Ontvangen en verwijderen?');">
+        <button class="btn btn-sm btn-success">Ontvangen</button>
+      </form>
+      <!-- ❌ Verwijderen -->
+      <form method="post" action="{{ url_for('verf_delete', verf_id=v.id) }}"
+            onsubmit="return confirm('Weet je zeker dat je {{ v.naam }} wilt verwijderen?');">
+        <button class="btn btn-sm btn-danger">❌</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+
+  </div>
+  {% endif %}
+</div>
+
+
+
+
+{% endblock %}

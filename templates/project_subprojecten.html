@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">🧩 Subprojecten van {{ project.naam }}</h3>
+    {% if project.omschrijving %}
+      <small class="text-muted">{{ project.omschrijving }}</small>
+    {% endif %}
+  </div>
+
+  <a href="{{ url_for('project_new', parent_id=project.id) }}"
+     class="btn btn-primary">
+    ➕ Nieuw subproject
+  </a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Naam</th>
+          <th>Omschrijving</th>
+          <th>Datum</th>
+          <th class="text-end">Acties</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sp in subprojecten %}
+        <tr>
+          <td>
+            <strong>{{ sp.naam }}</strong>
+          </td>
+
+          <td>
+            {% if sp.omschrijving %}
+              <span class="text-muted">{{ sp.omschrijving }}</span>
+            {% else %}
+              <span class="text-muted fst-italic">—</span>
+            {% endif %}
+          </td>
+
+          <td>{{ sp.datum.strftime("%d-%m-%Y") }}</td>
+
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <!-- Open -->
+              <a href="{{ url_for('project_detail', project_id=sp.id) }}"
+                 class="btn btn-outline-primary">
+                Open
+              </a>
+
+              <!-- Bewerken -->
+              <a href="{{ url_for('project_edit', project_id=sp.id) }}"
+                 class="btn btn-outline-secondary">
+                ✏️
+              </a>
+
+              <!-- Verwijderen -->
+              <form method="post"
+                    action="{{ url_for('project_delete', project_id=sp.id) }}"
+                    onsubmit="return confirm('Subproject definitief verwijderen?');"
+                    style="display:inline;">
+                <button class="btn btn-outline-danger">
+                  ❌
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+
+        {% if not subprojecten %}
+        <tr>
+          <td colspan="4" class="text-center text-muted py-4">
+            Nog geen subprojecten.
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mt-3">
+  <a href="{{ url_for('project_detail', project_id=project.id) }}"
+     class="btn btn-outline-secondary">
+    ← Terug naar hoofdproject
+  </a>
+</div>
+
+{% endblock %}

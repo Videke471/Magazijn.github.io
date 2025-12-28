@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card border-danger">
+  <div class="card-body">
+    <h3 class="text-danger">⚠️ Hard Reset</h3>
+    <p>
+      Met een <strong>Hard Reset</strong> verwijder je <u>alle items, projecten en instellingen</u>.<br>
+      Dit is onomkeerbaar! Gebruik dit enkel als je helemaal opnieuw wil beginnen.
+    </p>
+
+    <!-- Knop die de modal opent -->
+    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#resetModal">
+      ⚡ Voer Hard Reset uit
+    </button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Annuleren</a>
+  </div>
+</div>
+
+<!-- Bootstrap Modal -->
+<div class="modal fade" id="resetModal" tabindex="-1" aria-labelledby="resetModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-danger">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="resetModalLabel">⚠️ Hard Reset bevestigen</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Ben je <strong>absoluut zeker</strong> dat je een Hard Reset wilt uitvoeren?<br>
+          <span class="text-danger">Alle tabellen zullen leeggemaakt worden.</span>
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuleren</button>
+        <form method="post" id="resetForm">
+          <button type="button" class="btn btn-danger" onclick="finalConfirm()">Ja, voer Hard Reset uit</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function finalConfirm() {
+  // Tweede bevestiging via browser confirm
+  if (confirm("Ben je ECHT zeker dat je dit wil doen? Dit is je laatste kans!!")) {
+    document.getElementById("resetForm").submit();
+  }
+}
+</script>
+
+{% endblock %}

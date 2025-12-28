@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Filament bewerken</h3>
+
+<div class="card p-4">
+  <form method="post" class="row g-3">
+    <div class="col-md-6">
+      <label for="naam" class="form-label">Naam</label>
+      <input type="text" id="naam" name="naam" value="{{ filament.naam }}" class="form-control" required>
+    </div>
+
+    <div class="col-md-6">
+      <label for="prijs_per_kg" class="form-label">Prijs per kg (€)</label>
+      <input type="number" id="prijs_per_kg" step="0.01" name="prijs_per_kg" value="{{ filament.prijs_per_kg }}" class="form-control" required>
+    </div>
+
+    <div class="col-md-6">
+      <label for="lengte_per_kg" class="form-label">Lengte per kg (m)</label>
+      <input type="number" id="lengte_per_kg" step="0.1" name="lengte_per_kg" value="{{ filament.lengte_per_kg }}" class="form-control" required>
+    </div>
+
+    <div class="col-md-6">
+      <label for="voorraad_kg" class="form-label">Voorraad (kg)</label>
+      <input type="number" id="voorraad_kg" step="any" name="voorraad_kg" value="{{ filament.voorraad_kg }}" class="form-control">
+    </div>
+
+    <div class="col-md-6">
+      <label for="minimum_stock" class="form-label">Minimum voorraad (kg)</label>
+      <input type="number" id="minimum_stock" step="0.1" name="minimum_stock" value="{{ filament.minimum_stock }}" class="form-control">
+    </div>
+
+    <!-- ✅ Kleur toevoegen -->
+    <div class="col-md-6">
+      <label class="form-label d-block">Kleur</label>
+	<div class="d-flex flex-wrap gap-2">
+	  {% set kleuren = [
+		  ("Wit","#ffffff","#ffffff"),
+		  ("Zwart","#000000","#000000"),
+		  ("Grijs","#696969","#696969"),
+		  ("Goud","#BDAA02","#BDAA02"),
+		  ("Zilver","#DBDBDB","#DBDBDB"),
+		  ("Rood","#ff0000","#ff0000"),
+		  ("Blauw","#0000ff","#0000ff"),
+		  ("Geel","#ffff00","#ffff00"),
+		  ("Oranje","#ff8000","#ff8000"),
+		  ("Paars","#800080","#800080"),
+		  ("Groen","#008000","#008000"),
+		  ("RGB","linear-gradient(90deg, red, green, blue)","#00ffff"),
+		  ("Vuur","linear-gradient(90deg, red, orange, yellow)","#ff4500"),
+		  ("Transparant","rgba(0,0,0,0)","rgba(0,0,0,0)")
+		] %}
+
+	  {% for naam, bg, hex in kleuren %}
+		<input type="radio" class="btn-check" name="kleur" id="kleur_{{ loop.index }}"
+			   value="{{ hex or bg }}"
+			   {% if filament and filament.kleur == (hex or bg) %}checked{% endif %}>
+		<label for="kleur_{{ loop.index }}" class="color-label"
+			   style="background:{{ bg }};"></label>
+	  {% endfor %}
+	</div>
+
+
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary">Opslaan</button>
+      <a href="{{ url_for('filament_settings') }}" class="btn btn-secondary">Annuleren</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

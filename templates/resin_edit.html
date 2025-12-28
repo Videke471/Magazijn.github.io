@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Resin bewerken</h3>
+
+<div class="card p-4">
+  <form method="post">
+    <div class="mb-3">
+      <label for="naam" class="form-label">Naam</label>
+      <input type="text" id="naam" name="naam" value="{{ resin.naam }}" class="form-control" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Prijs per kg (€)</label>
+      <input type="number" step="0.01" name="prijs_per_kg" value="{{ resin.prijs_per_kg }}" class="form-control" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Voorraad (kg)</label>
+      <input type="number" step="any" name="voorraad_kg" value="{{ resin.voorraad_kg }}" class="form-control" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Minimum voorraad (kg)</label>
+      <input type="number" step="0.1" name="minimum_stock_kg" value="{{ resin.minimum_stock_kg }}" class="form-control">
+    </div>
+    <div class="mb-3">
+      <label class="form-label d-block">Kleur</label>
+	<div class="d-flex flex-wrap gap-2">
+	  {% set kleuren = [
+		  ("Wit","#ffffff","#ffffff"),
+		  ("Zwart","#000000","#000000"),
+		  ("Grijs","#696969","#696969"),
+		  ("Goud","#BDAA02","#BDAA02"),
+		  ("Zilver","#DBDBDB","#DBDBDB"),
+		  ("Rood","#ff0000","#ff0000"),
+		  ("Blauw","#0000ff","#0000ff"),
+		  ("Geel","#ffff00","#ffff00"),
+		  ("Oranje","#ff8000","#ff8000"),
+		  ("Paars","#800080","#800080"),
+		  ("Groen","#008000","#008000"),
+		  ("RGB","linear-gradient(90deg, red, green, blue)","#00ffff"),
+		  ("Vuur","linear-gradient(90deg, red, orange, yellow)","#ff4500"),
+		  ("Transparant","rgba(0,0,0,0)","rgba(0,0,0,0)")
+		] %}
+
+	  {% for naam, bg, hex in kleuren %}
+		<input type="radio" class="btn-check" name="kleur" id="kleur_{{ loop.index }}"
+			   value="{{ hex or bg }}"
+			   {% if filament and filament.kleur == (hex or bg) %}checked{% endif %}>
+		<label for="kleur_{{ loop.index }}" class="color-label"
+			   style="background:{{ bg }};"></label>
+	  {% endfor %}
+	</div>
+
+
+    <button class="btn btn-primary">Opslaan</button>
+    <a href="{{ url_for('resin_settings') }}" class="btn btn-secondary">Annuleren</a>
+  </form>
+</div>
+{% endblock %}

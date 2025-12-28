@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="text-center mb-4">{{ "Item bewerken" if item else "Nieuw item toevoegen" }}</h3>
+
+<div class="row justify-content-center">
+  <div class="col-lg-10">
+    <div class="card p-4 shadow-sm">
+      {% if duplicate_error %}
+        <div class="alert alert-danger">
+          {{ duplicate_error }}
+        </div>
+      {% endif %}
+
+      <form method="post">
+
+        <!-- Bulk checkbox -->
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" value="1" id="bulk_mode" name="bulk_mode"
+                 {% if bulk_mode %}checked{% endif %}>
+          <label class="form-check-label" for="bulk_mode">
+            Bulk toevoegen (velden blijven ingevuld na opslaan)
+          </label>
+        </div>
+
+        <!-- Rij 1: Artikel / Modelnummer / Type / Waarde -->
+        <div class="row g-3 mb-3">
+          <!-- Artikel -->
+          <div class="col-lg-3 col-md-6">
+            <label for="artikel_select" class="form-label">Artikel <span class="text-danger">*</span></label>
+            <select id="artikel_select" name="artikel_select" class="form-select" required>
+              <option value="">-- Kies bestaand artikel --</option>
+              <option value="_new"
+                {% if item and item.artikel and item.artikel not in artikelen %}selected{% endif %}>
+                + Nieuw artikel...
+              </option>
+              {% for a in artikelen %}
+                <option value="{{ a }}"
+                  {% if (item and item.artikel == a) or (not item and bulk_defaults and bulk_defaults.artikel == a) %}selected{% endif %}>
+                  {{ a }}
+                </option>
+              {% endfor %}
+            </select>
+            <div id="artikel_new_container"
+                 class="mt-2"
+                 style="display:{% if item and item.artikel and item.artikel not in artikelen %}block{% else %}none{% endif %};">
+              <input type="text" id="artikel_new" name="artikel_new" class="form-control"
+                     placeholder="Nieuwe artikelnaam..."
+                     value="{{ item.artikel if item else (bulk_defaults.artikel if bulk_defaults and bulk_defaults.artikel not in artikelen else '') }}">
+            </div>
+          </div>
+
+          <!-- Modelnummer -->
+          <div class="col-lg-3 col-md-6">
+            <label for="modelnummer_select" class="form-label">Modelnummer</label>
+            <select id="modelnummer_select" name="modelnummer_select" class="form-select">
+              <option value="">-- Kies bestaand modelnummer --</option>
+              <option value="_new"
+                {% if item and item.modelnummer and item.modelnummer not in modelnummers %}selected{% endif %}>
+                + Nieuw modelnummer...
+              </option>
+              {% for m in modelnummers %}
+                <option value="{{ m }}"
+                  {% if (item and item.modelnummer == m) or (not item and bulk_defaults and bulk_defaults.modelnummer == m) %}selected{% endif %}>
+                  {{ m }}
+                </option>
+              {% endfor %}
+            </select>
+            <div id="modelnummer_new_container"
+                 class="mt-2"
+                 style="display:{% if item and item.modelnummer and item.modelnummer not in modelnummers %}block{% else %}none{% endif %};">
+              <input type="text" id="modelnummer_new" name="modelnummer_new" class="form-control"
+                     placeholder="Nieuw modelnummer..."
+                     value="{{ item.modelnummer if item else (bulk_defaults.modelnummer if bulk_defaults and bulk_defaults.modelnummer not in modelnummers else '') }}">
+            </div>
+          </div>
+
+          <!-- Type -->
+          <div class="col-lg-3 col-md-6">
+            <label for="type_select" class="form-label">Type</label>
+            <select id="type_select" name="type_select" class="form-select">
+              <option value="">-- Kies bestaand type --</option>
+              <option value="_new"
+                {% if item and item.type and item.type not in types %}selected{% endif %}>
+                + Nieuw type...
+              </option>
+              {% for t in types %}
+                <option value="{{ t }}"
+                  {% if (item and item.type == t) or (not item and bulk_defaults and bulk_defaults.type == t) %}selected{% endif %}>
+                  {{ t }}
+                </option>
+              {% endfor %}
+            </select>
+            <div id="type_new_container"
+                 class="mt-2"
+                 style="display:{% if item and item.type and item.type not in types %}block{% else %}none{% endif %};">
+              <input type="text" id="type_new" name="type_new" class="form-control"
+                     placeholder="Nieuw type..."
+                     value="{{ item.type if item else (bulk_defaults.type if bulk_defaults and bulk_defaults.type not in types else '') }}">
+            </div>
+          </div>
+
+          <!-- Waarde -->
+          <div class="col-lg-3 col-md-6">
+            <label for="waarde_select" class="form-label">Waarde</label>
+            <select id="waarde_select" name="waarde_select" class="form-select">
+              <option value="">-- Kies bestaande waarde --</option>
+              <option value="_new"
+                {% if item and item.waarde and item.waarde not in waarden %}selected{% endif %}>
+                + Nieuwe waarde...
+              </option>
+              {% for w in waarden %}
+                <option value="{{ w }}"
+                  {% if (item and item.waarde == w) or (not item and bulk_defaults and bulk_defaults.waarde == w) %}selected{% endif %}>
+                  {{ w }}
+                </option>
+              {% endfor %}
+            </select>
+            <div id="waarde_new_container"
+                 class="mt-2"
+                 style="display:{% if item and item.waarde and item.waarde not in waarden %}block{% else %}none{% endif %};">
+              <input type="text" id="waarde_new" name="waarde_new"
+                     class="form-control mb-2"
+                     placeholder="Nieuwe waarde (bv. 10kΩ, 100µF)..."
+                     value="{{ item.waarde if item else (bulk_defaults.waarde if bulk_defaults and bulk_defaults.waarde not in waarden else '') }}">
+
+              <!-- Symbool-knoppen -->
+              <div class="btn-group mb-2 d-flex justify-content-center" role="group">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('Ω')">Ω</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('KΩ')">KΩ</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('MΩ')">MΩ</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('µ')">µ</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('°C')">°C</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('F')">F</button>
+              </div>
+              <div class="btn-group d-flex justify-content-center" role="group">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('A')">A</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('V')">V</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('U')">U</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('I')">I</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('R')">R</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="insertSymbol('P')">P</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rij 2 -->
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label for="spanning" class="form-label">Spanning</label>
+            <input type="text" id="spanning" name="spanning" class="form-control"
+                   placeholder="bv. 5V, 12V..."
+                   value="{{ item.spanning if item else (bulk_defaults.spanning if bulk_defaults else '') }}">
+          </div>
+          <div class="col-md-8">
+		  <label class="form-label d-block">Kleur</label>
+		  <div class="d-flex flex-wrap gap-2">
+
+			{% set kleuren = [
+		  ("Wit","#ffffff","#ffffff"),
+		  ("Zwart","#000000","#000000"),
+		  ("Grijs","#696969","#696969"),
+		  ("Goud","#BDAA02","#BDAA02"),
+		  ("Zilver","#DBDBDB","#DBDBDB"),
+		  ("Rood","#ff0000","#ff0000"),
+		  ("Blauw","#0000ff","#0000ff"),
+		  ("Geel","#ffff00","#ffff00"),
+		  ("Oranje","#ff8000","#ff8000"),
+		  ("Paars","#800080","#800080"),
+		  ("Groen","#008000","#008000"),
+		  ("RGB","linear-gradient(90deg, red, green, blue)","#00ffff"),
+		  ("Vuur","linear-gradient(90deg, red, orange, yellow)","#ff4500"),
+		  ("Transparant","rgba(0,0,0,0)","rgba(0,0,0,0)")
+		] %}
+
+
+			{% for naam, bg, hex in kleuren %}
+			  <input type="radio"
+					 class="btn-check"
+					 name="kleur"
+					 id="kleur_{{ loop.index }}"
+					 value="{{ hex }}"
+					 {% if item and item.kleur == hex %}checked{% endif %}>
+
+			  <label for="kleur_{{ loop.index }}"
+					 class="color-label"
+					 style="background:{{ bg }};">
+			  </label>
+			{% endfor %}
+
+
+
+
+		  </div>
+		</div>
+
+
+
+          <div class="col-md-4"></div>
+        </div>
+
+        <!-- Rij 3 -->
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label for="eenheid" class="form-label">Eenheid</label>
+            <input type="text" id="eenheid" name="eenheid" class="form-control"
+                   placeholder="st, g, ml..."
+                   value="{{ item.eenheid if item else (bulk_defaults.eenheid if bulk_defaults else '') }}">
+          </div>
+          <div class="col-md-4">
+            <label for="prijs" class="form-label">Prijs per eenheid (€)</label>
+            <input type="number" step="0.01" id="prijs" name="prijs" class="form-control"
+                   value="{{ item.prijs if item else (bulk_defaults.prijs if bulk_defaults else '') }}">
+          </div>
+          <div class="col-md-4">
+            <label for="voorraad" class="form-label">Voorraad</label>
+            <input type="number" step="0.1" id="voorraad" name="voorraad" class="form-control"
+                   value="{{ item.voorraad if item else (bulk_defaults.voorraad if bulk_defaults else '') }}">
+          </div>
+        </div>
+
+        <!-- Bestel URL -->
+        <div class="mb-3">
+          <label for="bestel_url" class="form-label">Bestel-URL / Notitie</label>
+          <input type="text" id="bestel_url" name="bestel_url" class="form-control"
+                 placeholder="URL of tekst..."
+                 value="{{ item.bestel_url if item else (bulk_defaults.bestel_url if bulk_defaults else '') }}">
+        </div>
+
+        <!-- Notities -->
+        <div class="mb-3">
+          <label for="notities" class="form-label">Notities</label>
+          <textarea id="notities" name="notities" class="form-control">{{ item.notities if item else (bulk_defaults.notities if bulk_defaults else '') }}</textarea>
+        </div>
+
+        <!-- Minimum voorraad -->
+        <div class="mb-3">
+          <label for="minimum_stock" class="form-label">Minimum voorraad</label>
+          <input type="number" step="0.1" id="minimum_stock" name="minimum_stock" class="form-control"
+                 value="{{ item.minimum_stock if item else (bulk_defaults.minimum_stock if bulk_defaults else '') }}">
+        </div>
+
+        <div class="d-flex justify-content-between">
+          <button class="btn btn-primary">{{ "Opslaan" if item else "Toevoegen" }}</button>
+          <a href="{{ url_for('items_settings') }}" class="btn btn-secondary">Annuleren</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function insertSymbol(symbol) {
+  const input = document.getElementById("waarde_new");
+  if (!input) return;
+  const start = input.selectionStart || 0;
+  const end = input.selectionEnd || 0;
+  input.value = input.value.substring(0, start) + symbol + input.value.substring(end);
+  input.focus();
+  input.selectionStart = input.selectionEnd = start + symbol.length;
+}
+
+function toggleContainer(selectId, containerId) {
+  const sel = document.getElementById(selectId);
+  const container = document.getElementById(containerId);
+  if (!sel || !container) return;
+  sel.addEventListener("change", () => {
+    const show = sel.value === "_new";
+    container.style.display = show ? "block" : "none";
+    const input = container.querySelector("input");
+    if (!show && input) input.value = "";
+  });
+}
+toggleContainer("artikel_select", "artikel_new_container");
+toggleContainer("modelnummer_select", "modelnummer_new_container");
+toggleContainer("type_select", "type_new_container");
+toggleContainer("waarde_select", "waarde_new_container");
+</script>
+
+
+<style>
+/* standaard: een grijze rand */
+.color-label {
+  border: 2px solid #ccc;
+  border-radius: 50%;
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border 0.2s ease-in-out, transform 0.1s ease-in-out;
+}
+
+/* hover effect */
+.color-label:hover {
+  border-color: #666;
+  transform: scale(1.05);
+}
+
+/* geselecteerde kleur krijgt een blauwe ring */
+.btn-check:checked + .color-label {
+  border: 3px solid #0d6efd; /* Bootstrap primary */
+}
+</style>
+
+{% endblock %}
